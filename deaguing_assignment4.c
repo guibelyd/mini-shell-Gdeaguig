@@ -8,11 +8,14 @@ sample parser
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define INPUT_LENGTH 2048
 #define MAX_ARGS 512
 
 struct command_line *parse_input();
+void changeDir(struct command_line *input);
+void getStatus(struct command_line *input);
 void free_memory(struct command_line *input);
 
 
@@ -63,12 +66,48 @@ int main(){
     struct command_line *curr_command;
     while(true){
         curr_command = parse_input();
+
+        if(!strcmp(curr_command->argv[0], "cd")){
+            changeDir(curr_command);
+        }else if(!strcmp(curr_command->argv[0], "status")){
+            getStatus(curr_command);
+        }
+
         free_memory(curr_command);
     }
     return EXIT_SUCCESS;
 }
 
 
+void changeDir(struct command_line *input){
+    int dirFound;  // var saves int to check if chdir returns 0 (success) or -1(unsuccesful)
+    char *homeVal;
+
+    if(input->argc == 2){
+        dirFound = chdir(input->argv[1]);
+    }else if(input->argc == 1){
+        homeVal = getenv("HOME");
+        if(homeVal != NULL){
+            dirFound = chdir(homeVal);
+            
+        }else{
+            perror("Directory not found");
+            return;
+        }
+    }else{
+        fprintf(stderr, "Enter only one directory");
+        return;
+    }
+    if(dirFound != 0){
+        perror("Directory not found");
+    }
+    return;
+}
+
+
+void getStatus(struct command_line *input){
+    return;
+}
 
 void free_memory(struct command_line *input){
     int i = 0;
