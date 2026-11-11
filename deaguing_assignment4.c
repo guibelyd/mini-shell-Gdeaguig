@@ -1,6 +1,8 @@
 /*
 citaiton: 
-sample parser
+sample parser,
+Exploration: Process API - Monitoring Child Processes:
+https://canvas.oregonstate.edu/courses/2061291/pages/exploration-process-api-monitoring-child-processes?module_item_id=27075868
 
 */
 
@@ -12,15 +14,18 @@ sample parser
 #include <sys/types.h> 
 #include <signal.h>
 #include <sys/wait.h>
+#include <errno.h>
 
 #define INPUT_LENGTH 2048
 #define MAX_ARGS 512
 
+// global vars
 int lastStatus = 0;
 
 struct command_line *parse_input();
 void changeDir(struct command_line *input);
 void getStatus(struct command_line *input);
+void otherCommands(struct command_line *input);
 void free_memory(struct command_line *input);
 void exitShell();
 
@@ -83,6 +88,7 @@ int main(){
             free_memory(curr_command); 
             exitShell();
         }else{
+            otherCommands(curr_command);
             free_memory(curr_command);
         }
         
@@ -128,6 +134,32 @@ void getStatus(struct command_line *input){
     return;
     
 }
+
+void otherCommands(struct command_line *input){
+    int   childStatus;
+    pid_t childPid = fork();
+
+    if(childPid == -1){
+        perror("error");
+        return;
+    } else if(childPid == 0){
+        execvp(input->argv[0], input->argv);
+        perror("execvp");
+        _exit(EXIT_FAILURE);
+    } else{
+        childPid = waitpid(childPid, &childStatus, 0);
+        if(childPid > 0){
+            lastStatus = childStatus;
+           
+        }else{
+            perror("error");
+             return;
+        }
+        
+    }
+    return;
+}
+
 
 void free_memory(struct command_line *input){
     int i = 0;
