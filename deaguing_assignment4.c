@@ -9,14 +9,20 @@ sample parser
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/types.h> 
+#include <signal.h>
+#include <sys/wait.h>
 
 #define INPUT_LENGTH 2048
 #define MAX_ARGS 512
+
+int lastStatus = 0;
 
 struct command_line *parse_input();
 void changeDir(struct command_line *input);
 void getStatus(struct command_line *input);
 void free_memory(struct command_line *input);
+void exitShell();
 
 
 struct command_line{
@@ -69,11 +75,17 @@ int main(){
 
         if(!strcmp(curr_command->argv[0], "cd")){
             changeDir(curr_command);
+            free_memory(curr_command);
         }else if(!strcmp(curr_command->argv[0], "status")){
             getStatus(curr_command);
+            free_memory(curr_command);
+        }else if(!strcmp(curr_command->argv[0], "exit")){  
+            free_memory(curr_command); 
+            exitShell();
+        }else{
+            free_memory(curr_command);
         }
-
-        free_memory(curr_command);
+        
     }
     return EXIT_SUCCESS;
 }
@@ -106,7 +118,15 @@ void changeDir(struct command_line *input){
 
 
 void getStatus(struct command_line *input){
+
+    if (WIFEXITED(lastStatus)) {
+            printf("exit value %d\n", WEXITSTATUS(lastStatus));
+        
+    }else if (WIFSIGNALED(lastStatus)) {
+            printf("terminated by signal %d\n", WTERMSIG(lastStatus));
+    }
     return;
+    
 }
 
 void free_memory(struct command_line *input){
@@ -122,4 +142,8 @@ void free_memory(struct command_line *input){
         free(input->output_file);
     }
     free(input);
+}
+
+void exitShell(){
+    exit(EXIT_SUCCESS);
 }
