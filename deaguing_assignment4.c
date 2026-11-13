@@ -138,25 +138,27 @@ void getStatus(struct command_line *input){
 void otherCommands(struct command_line *input){
     int   childStatus;
     pid_t childPid = fork();
+    pid_t originalPid = childPid;
 
-    if(childPid == -1){
+   if(childPid == -1){
         perror("error");
         return;
-    } else if(childPid == 0){
+    }   
+    if(childPid == 0){
         execvp(input->argv[0], input->argv);
         perror("execvp");
         _exit(EXIT_FAILURE);
-    } else{
-        childPid = waitpid(childPid, &childStatus, 0);
-        if(childPid > 0){
-            lastStatus = childStatus;
-           
-        }else{
+    } 
+    childPid = waitpid(childPid, &childStatus, 0);
+    while(childPid == -1){
+        if(errno != EINTR){
             perror("error");
-             return;
+            return;
+        }else{
+            childPid = waitpid(originalPid, &childStatus, 0);
         }
-        
     }
+    lastStatus = childStatus;
     return;
 }
 
