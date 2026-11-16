@@ -3,7 +3,8 @@ citaiton:
 sample parser,
 Exploration: Process API - Monitoring Child Processes:
 https://canvas.oregonstate.edu/courses/2061291/pages/exploration-process-api-monitoring-child-processes?module_item_id=27075868
-
+Exploration: Processes and I/O
+https://canvas.oregonstate.edu/courses/2061291/pages/exploration-processes-and-i-slash-o?module_item_id=27075877
 */
 
 #include <stdio.h>
@@ -15,6 +16,7 @@ https://canvas.oregonstate.edu/courses/2061291/pages/exploration-process-api-mon
 #include <signal.h>
 #include <sys/wait.h>
 #include <errno.h>
+#include <fcntl.h>
 
 #define INPUT_LENGTH 2048
 #define MAX_ARGS 512
@@ -139,12 +141,43 @@ void otherCommands(struct command_line *input){
     int   childStatus;
     pid_t childPid = fork();
     pid_t originalPid = childPid;
+    int result;
 
    if(childPid == -1){
         perror("error");
         return;
     }   
     if(childPid == 0){
+        if(input->input_file != NULL){
+            int sourceFD = open(input->input_file, O_RDONLY);
+            if (sourceFD == -1){ 
+                perror("source open()"); 
+                _exit(EXIT_FAILURE);
+            }else{
+                result = dup2(sourceFD, STDIN_FILENO);
+                if (result == -1){ 
+                    perror("source dup2()"); 
+                    _exit(EXIT_FAILURE);
+                }else{
+                    close(sourceFD);
+                }
+            }
+        }
+        if(input->output_file != NULL){
+            int targetFD = open(input->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (targetFD == -1) { 
+                perror("target open()"); 
+                _exit(EXIT_FAILURE);
+            }else{
+                result = dup2(targetFD, STDOUT_FILENO);
+                if (result == -1) { 
+                perror("target dup2()"); 
+                _exit(EXIT_FAILURE);
+                }else{
+                    close(targetFD);
+                }
+            }
+        } 
         execvp(input->argv[0], input->argv);
         perror("execvp");
         _exit(EXIT_FAILURE);
