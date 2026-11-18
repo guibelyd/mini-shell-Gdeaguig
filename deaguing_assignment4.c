@@ -156,7 +156,7 @@ void otherCommands(struct command_line *input){
         if(input->input_file != NULL){
             int sourceFD = open(input->input_file, O_RDONLY);
             if (sourceFD == -1){ 
-                perror("source open()"); 
+                perror("cannot open"); 
                 _exit(EXIT_FAILURE);
             }else{
                 result = dup2(sourceFD, STDIN_FILENO);
@@ -215,12 +215,12 @@ void otherCommands(struct command_line *input){
             }
         } 
         execvp(input->argv[0], input->argv);
-        perror("execvp");
+        perror(input->argv[0]);
         _exit(EXIT_FAILURE);
     }
 
     if(input->is_bg == true){
-        printf("background pid is %d\n", childPid);
+        // printf("background pid is %d\n", childPid);
         bckPid[bckCount] = childPid;
         bckCount++; 
 
@@ -238,7 +238,7 @@ void otherCommands(struct command_line *input){
     }
     return;
 }
-
+// checks for background processes
 void backgroundProcCheck(){
     int   childStatus;
     pid_t checkPid;
@@ -269,7 +269,7 @@ void backgroundProcCheck(){
     }
 }
 
-//helper function to remove finished PID
+//helper function to remove PID
 void removePid(int curr){
     for(int i = curr; i < bckCount - 1; i++){
                 bckPid[i] = bckPid[i+1];
