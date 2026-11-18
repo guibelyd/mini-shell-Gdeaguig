@@ -249,7 +249,7 @@ void backgroundProcCheck(){
                 checkPid = waitpid(bckPid[i], &childStatus, WNOHANG);
                 }
             }
-            else if(errno == ECHILD){
+            if(errno == ECHILD && childPid == -1){
                 for(int k = i; k < bckCount - 1; k++){
                 bckPid[k] = bckPid[k+1];
                 }
