@@ -47,6 +47,7 @@ struct command_line *parse_input(){
     while (is_valid == 1){
         char input[INPUT_LENGTH];
         struct command_line *curr_command = (struct command_line *) calloc(1,sizeof(struct command_line));
+        backgroundProcCheck();
         // Get input
         printf(": ");
         fflush(stdout);
@@ -237,11 +238,42 @@ void otherCommands(struct command_line *input){
     return;
 }
 
-// void backgroundProcCheck(){
-//     for(int i = 0; i < bckCount; i--){
-//         waitpid(bckPid[i], &childStatus, WNOHANG);
-//     }
-// }
+void backgroundProcCheck(){
+    int   childStatus;
+    pid_t checkPid;
+    for(int i = 0; i < bckCount; i++){
+        checkPid = waitpid(bckPid[i], &childStatus, WNOHANG);
+        if(checkPid == -1){
+            if(errno == EINTR){
+                while(errno == EINTR){
+                checkPid = waitpid(bckPid[i], &childStatus, WNOHANG);
+                }
+            }
+            else if(errno == ECHILD){
+                for(int k = i; k < bckCount - 1; k++){
+                bckPid[k] = bckPid[k+1];
+                }
+            i--;
+            bckCount--;
+               
+            }else{
+                perror("error");
+            }
+        }
+        if (checkPid > 0){
+            if(WIFEXITED(childStatus)){
+                printf("background pid %d is done: exit value %d\n", bckPid[i], WEXITSTATUS(childStatus));
+            }else if(WIFSIGNALED(childStatus)){
+                printf("background pid %d is done: terminated by signal %d\n", bckPid[i], WTERMSIG(childStatus));
+            }
+            for(int j = i; j < bckCount - 1; j++){
+                bckPid[j] = bckPid[j+1];
+            }
+            i--;
+            bckCount--;
+        }
+    }
+}
 
 void free_memory(struct command_line *input){
     int i = 0;
