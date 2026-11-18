@@ -31,6 +31,7 @@ void changeDir(struct command_line *input);
 void getStatus(struct command_line *input);
 void otherCommands(struct command_line *input);
 void backgroundProcCheck();
+void removePid(int curr);
 void free_memory(struct command_line *input);
 void exitShell();
 
@@ -244,35 +245,37 @@ void backgroundProcCheck(){
     for(int i = 0; i < bckCount; i++){
         checkPid = waitpid(bckPid[i], &childStatus, WNOHANG);
         if(checkPid == -1){
-            if(errno == EINTR){
-                while(errno == EINTR){
+            while(errno == EINTR && checkPid == -1){
                 checkPid = waitpid(bckPid[i], &childStatus, WNOHANG);
-                }
-            }
-            if(errno == ECHILD && checkPid == -1){
-                for(int k = i; k < bckCount - 1; k++){
-                bckPid[k] = bckPid[k+1];
-                }
-            i--;
-            bckCount--;
-               
-            }else if (checkPid == -1){
-                perror("error");
+                
             }
         }
-        if (checkPid > 0){
+        if(checkPid == -1){
+            if(errno == ECHILD){ 
+            removePid(i);
+            i--;
+            }else{
+                perror("waitpid error");
+            }
+        }else if(checkPid > 0){
             if(WIFEXITED(childStatus)){
                 printf("background pid %d is done: exit value %d\n", bckPid[i], WEXITSTATUS(childStatus));
             }else if(WIFSIGNALED(childStatus)){
                 printf("background pid %d is done: terminated by signal %d\n", bckPid[i], WTERMSIG(childStatus));
             }
-            for(int j = i; j < bckCount - 1; j++){
-                bckPid[j] = bckPid[j+1];
-            }
+            removePid(i);
             i--;
-            bckCount--;
         }
     }
+}
+
+//helper function to remove finished PID
+void removePid(int curr){
+    for(int i = curr; i < bckCount - 1; i++){
+                bckPid[i] = bckPid[i+1];
+    }
+    bckCount--;
+    return;
 }
 
 void free_memory(struct command_line *input){
