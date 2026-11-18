@@ -23,11 +23,14 @@ https://canvas.oregonstate.edu/courses/2061291/pages/exploration-processes-and-i
 
 // global vars
 int lastStatus = 0;
+pid_t bckPid[512];
+int bckCount; 
 
 struct command_line *parse_input();
 void changeDir(struct command_line *input);
 void getStatus(struct command_line *input);
 void otherCommands(struct command_line *input);
+void backgroundProcCheck();
 void free_memory(struct command_line *input);
 void exitShell();
 
@@ -162,9 +165,40 @@ void otherCommands(struct command_line *input){
                     close(sourceFD);
                 }
             }
+              //background execution
+        }else if(input->is_bg == true){
+            int sourceFD = open("/dev/null", O_RDONLY);
+            if (sourceFD == -1){ 
+                perror("source open()"); 
+                _exit(EXIT_FAILURE);
+            }else{
+                result = dup2(sourceFD, STDIN_FILENO);
+                if (result == -1){ 
+                    perror("source dup2()"); 
+                    _exit(EXIT_FAILURE);
+                }else{
+                    close(sourceFD);
+                }
+            }
         }
+        // output file
         if(input->output_file != NULL){
             int targetFD = open(input->output_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+            if (targetFD == -1) { 
+                perror("target open()"); 
+                _exit(EXIT_FAILURE);
+            }else{
+                result = dup2(targetFD, STDOUT_FILENO);
+                if (result == -1) { 
+                perror("target dup2()"); 
+                _exit(EXIT_FAILURE);
+                }else{
+                    close(targetFD);
+                }
+            }
+            //background output
+        }else if(input->is_bg == true){
+            int targetFD = open("/dev/null", O_WRONLY, 0644);
             if (targetFD == -1) { 
                 perror("target open()"); 
                 _exit(EXIT_FAILURE);
@@ -181,20 +215,33 @@ void otherCommands(struct command_line *input){
         execvp(input->argv[0], input->argv);
         perror("execvp");
         _exit(EXIT_FAILURE);
-    } 
-    childPid = waitpid(childPid, &childStatus, 0);
-    while(childPid == -1){
-        if(errno != EINTR){
-            perror("error");
-            return;
-        }else{
-            childPid = waitpid(originalPid, &childStatus, 0);
-        }
     }
-    lastStatus = childStatus;
+
+    if(input->is_bg == true){
+        printf("background pid is %d\n", childPid);
+        bckPid[bckCount] = childPid;
+        bckCount++; 
+
+    }else{ 
+        childPid = waitpid(childPid, &childStatus, 0);
+        while(childPid == -1){
+            if(errno != EINTR){
+                perror("error");
+                return;
+            }else{
+                childPid = waitpid(originalPid, &childStatus, 0);
+            }
+        }
+        lastStatus = childStatus;
+    }
     return;
 }
 
+// void backgroundProcCheck(){
+//     for(int i = 0; i < bckCount; i--){
+//         waitpid(bckPid[i], &childStatus, WNOHANG);
+//     }
+// }
 
 void free_memory(struct command_line *input){
     int i = 0;
