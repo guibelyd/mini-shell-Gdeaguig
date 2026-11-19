@@ -5,6 +5,8 @@ Exploration: Process API - Monitoring Child Processes:
 https://canvas.oregonstate.edu/courses/2061291/pages/exploration-process-api-monitoring-child-processes?module_item_id=27075868
 Exploration: Processes and I/O
 https://canvas.oregonstate.edu/courses/2061291/pages/exploration-processes-and-i-slash-o?module_item_id=27075877
+Exploration: Signal Handling API
+https://canvas.oregonstate.edu/courses/2061291/pages/exploration-signal-handling-api?module_item_id=27075876
 */
 
 #include <stdio.h>
@@ -25,8 +27,12 @@ https://canvas.oregonstate.edu/courses/2061291/pages/exploration-processes-and-i
 int lastStatus = 0;
 pid_t bckPid[512];
 int bckCount; 
+volatile sig_atomic_t foregroundOnly = 0;
+sig_atomic_t modeMsgPend = 0;
 
 struct command_line *parse_input();
+void handle_SIGTSTP(int signo);
+void printModeMsgPend();
 void changeDir(struct command_line *input);
 void getStatus(struct command_line *input);
 void otherCommands(struct command_line *input);
@@ -43,6 +49,7 @@ struct command_line{
     char *output_file;
     bool is_bg;
 };
+
 struct command_line *parse_input(){
     int is_valid = 1;
     while (is_valid == 1){
@@ -50,6 +57,7 @@ struct command_line *parse_input(){
         struct command_line *curr_command = (struct command_line *) calloc(1,sizeof(struct command_line));
         backgroundProcCheck();
         // Get input
+        printModeMsgPend();
         printf(": ");
         fflush(stdout);
         fgets(input, INPUT_LENGTH, stdin);
@@ -82,6 +90,19 @@ struct command_line *parse_input(){
 }
 int main(){
     struct command_line *curr_command;
+
+    struct sigaction parent_SIGINT_act = {0};
+        sigfillset(&parent_SIGINT_act.sa_mask);
+        parent_SIGINT_act.sa_flags = 0;
+        parent_SIGINT_act.sa_handler = SIG_IGN;
+        sigaction(SIGINT, &parent_SIGINT_act, NULL);
+
+    struct sigaction parent_SIGTSTP_act = {0};
+        sigfillset(&parent_SIGTSTP_act.sa_mask);
+        parent_SIGTSTP_act.sa_flags = 0;
+        parent_SIGTSTP_act.sa_handler = handle_SIGTSTP;
+        sigaction(SIGTSTP, &parent_SIGTSTP_act, NULL);
+
     while(true){
         curr_command = parse_input();
 
@@ -103,6 +124,30 @@ int main(){
     return EXIT_SUCCESS;
 }
 
+
+void handle_SIGTSTP(int signo){
+    foregroundOnly = !foregroundOnly;
+
+    modeMsgPend = 1;
+}
+
+void printModeMsgPend(){
+    char *enterMsg = "Entering foreground-only mode (& is now ignored)\n";
+    char *exitMsg = "Exiting foreground-only mode\n";
+
+    int enterMsgCount = 51;
+    int exitMsgCount = 30;
+
+    if(modeMsgPend == 1){
+        if(foregroundOnly == 1){
+            write(STDOUT_FILENO, enterMsg, enterMsgCount);
+        }else{
+            write(STDOUT_FILENO, exitMsg, exitMsgCount);
+        }
+    }
+
+    modeMsgPend = 0;
+}
 
 void changeDir(struct command_line *input){
     int dirFound;  // var saves int to check if chdir returns 0 (success) or -1(unsuccesful)
@@ -153,6 +198,19 @@ void otherCommands(struct command_line *input){
         return;
     }   
     if(childPid == 0){
+        struct sigaction child_SIGINT_act = {0};
+        // child_SIGINT_act.sa_handler = handle_SIGINT;
+        sigfillset(&child_SIGINT_act.sa_mask);
+        child_SIGINT_act.sa_flags = 0;
+
+        if(input->is_bg == true){
+            child_SIGINT_act.sa_handler = SIG_IGN;
+        }else{
+            child_SIGINT_act.sa_handler = SIG_DFL;
+        }
+
+        sigaction(SIGINT, &child_SIGINT_act, NULL);
+
         if(input->input_file != NULL){
             int sourceFD = open(input->input_file, O_RDONLY);
             if (sourceFD == -1){ 
@@ -235,6 +293,7 @@ void otherCommands(struct command_line *input){
             }
         }
         lastStatus = childStatus;
+        printModeMsgPend();
     }
     return;
 }
