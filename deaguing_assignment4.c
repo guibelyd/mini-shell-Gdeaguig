@@ -135,14 +135,11 @@ void printModeMsgPend(){
     char *enterMsg = "Entering foreground-only mode (& is now ignored)\n";
     char *exitMsg = "Exiting foreground-only mode\n";
 
-    int enterMsgCount = 51;
-    int exitMsgCount = 30;
-
     if(modeMsgPend == 1){
         if(foregroundOnly == 1){
-            write(STDOUT_FILENO, enterMsg, enterMsgCount);
+            write(STDOUT_FILENO, enterMsg, strlen(enterMsg));
         }else{
-            write(STDOUT_FILENO, exitMsg, exitMsgCount);
+            write(STDOUT_FILENO, exitMsg, strlen(exitMsg));
         }
     }
 
@@ -192,6 +189,13 @@ void otherCommands(struct command_line *input){
     pid_t childPid = fork();
     pid_t originalPid = childPid;
     int result;
+    bool runInBckgnd;
+
+     if(foregroundOnly == 1){
+            runInBackground = 0;
+        }else{
+            runInBackground = input->is_bg;
+        }
 
    if(childPid == -1){
         perror("error");
@@ -199,17 +203,23 @@ void otherCommands(struct command_line *input){
     }   
     if(childPid == 0){
         struct sigaction child_SIGINT_act = {0};
-        // child_SIGINT_act.sa_handler = handle_SIGINT;
         sigfillset(&child_SIGINT_act.sa_mask);
         child_SIGINT_act.sa_flags = 0;
 
-        if(input->is_bg == true){
+        if(runInBckgnd == true){
             child_SIGINT_act.sa_handler = SIG_IGN;
         }else{
             child_SIGINT_act.sa_handler = SIG_DFL;
         }
 
         sigaction(SIGINT, &child_SIGINT_act, NULL);
+
+        struct sigaction child_SIGTSTP_act = {0};
+        sigfillset(&child_SIGTSTP_act.sa_mask);
+        child_SIGTSTP_act.sa_flags = 0;
+        child_SIGTSTP_act.sa_handler = SIG_IGN;
+
+        sigaction(SIGTSTP, &child_SIGTSTP_act, NULL);
 
         if(input->input_file != NULL){
             int sourceFD = open(input->input_file, O_RDONLY);
@@ -226,7 +236,7 @@ void otherCommands(struct command_line *input){
                 }
             }
               //background execution
-        }else if(input->is_bg == true){
+        }else if(runInBckgnd == true){
             int sourceFD = open("/dev/null", O_RDONLY);
             if (sourceFD == -1){ 
                 perror("source open()"); 
@@ -257,7 +267,7 @@ void otherCommands(struct command_line *input){
                 }
             }
             //background output
-        }else if(input->is_bg == true){
+        }else if(runInBckgnd == true){
             int targetFD = open("/dev/null", O_WRONLY, 0644);
             if (targetFD == -1) { 
                 perror("target open()"); 
