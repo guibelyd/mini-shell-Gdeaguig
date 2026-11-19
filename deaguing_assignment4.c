@@ -185,17 +185,18 @@ void getStatus(struct command_line *input){
 }
 
 void otherCommands(struct command_line *input){
+    bool runInBckgnd;
+    if(foregroundOnly == 1){
+        runInBckgnd = false;
+    }else{
+        runInBckgnd = input->is_bg;
+    }
+
     int   childStatus;
     pid_t childPid = fork();
     pid_t originalPid = childPid;
     int result;
-    bool runInBckgnd;
-
-     if(foregroundOnly == 1){
-            runInBackground = 0;
-        }else{
-            runInBackground = input->is_bg;
-        }
+   
 
    if(childPid == -1){
         perror("error");
@@ -287,10 +288,10 @@ void otherCommands(struct command_line *input){
         _exit(EXIT_FAILURE);
     }
 
-    if(input->is_bg == true){
-        // printf("background pid is %d\n", childPid);
+    if(runInBckgnd == true){
         bckPid[bckCount] = childPid;
         bckCount++; 
+        printf("background pid is %d\n", childPid);
 
     }else{ 
         childPid = waitpid(childPid, &childStatus, 0);
