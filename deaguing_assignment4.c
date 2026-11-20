@@ -34,7 +34,7 @@ struct command_line *parse_input();
 void handle_SIGTSTP(int signo);
 void printModeMsgPend();
 void changeDir(struct command_line *input);
-void getStatus(struct command_line *input);
+void getStatus();
 void otherCommands(struct command_line *input);
 void backgroundProcCheck();
 void removePid(int curr);
@@ -172,7 +172,7 @@ void changeDir(struct command_line *input){
 }
 
 
-void getStatus(struct command_line *input){
+void getStatus(){
 
     if (WIFEXITED(lastStatus)) {
             printf("exit value %d\n", WEXITSTATUS(lastStatus));
