@@ -2,7 +2,7 @@
 
 Mini Shell – Operating Systems Project (C)
 Overview
-This project is a command-line shell developed in C as part of an Operating Systems course. The shell provides a basic command-line interface that allows users to execute system commands, manage foreground and background processes, redirect input and output, and interact with operating system processes.
+This project is a command-line shell developed in C as part of an Operating Systems course at OSU. The shell provides a basic command-line interface that allows users to execute system commands, manage foreground and background processes, redirect input and output, and interact with operating system processes.
 
 The project explores core operating systems concepts, including process creation, process execution, signal handling, file descriptors, and child-process management.
 
